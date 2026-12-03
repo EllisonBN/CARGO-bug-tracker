@@ -85,6 +85,17 @@
     .det-savebtn { margin-top:8px; background:var(--blue); color:#fff; border:none; border-radius:8px; padding:7px 18px; font-weight:700; cursor:pointer; font-size:13px; }
     .det-savebtn:hover { background:var(--blue-dk); }
     .det-saved { margin-inline-start:10px; font-size:12.5px; font-weight:700; }
+    .month-bar { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:14px; padding:10px 14px; background:#fff; border:1px solid var(--line); border-radius:12px; }
+    .mb-lbl { font-size:12.5px; font-weight:700; color:var(--g400); margin-inline-end:4px; }
+    .month-pill { font-size:13px; font-weight:700; padding:6px 13px; border-radius:20px; border:1px solid var(--line); background:#fff; color:var(--g800); cursor:pointer; }
+    .month-pill:hover { border-color:var(--blue); }
+    .month-pill.active { background:var(--navy); color:#fff; border-color:var(--navy); }
+    .mp-count { opacity:.6; font-weight:600; margin-inline-start:4px; }
+    .mb-carry { display:flex; align-items:center; gap:6px; font-size:12.5px; font-weight:600; color:var(--g800); margin-inline-start:auto; cursor:pointer; user-select:none; }
+    .mb-carry input { cursor:pointer; }
+    .mb-carrynote { font-size:12px; font-weight:700; color:#b45309; background:#fff7ed; border:1px solid #fed7aa; border-radius:8px; padding:5px 10px; }
+    .carry-badge { font-size:10px; font-weight:700; color:#b45309; background:#fff7ed; border-radius:5px; padding:1px 5px; margin-top:3px; display:inline-block; }
+    tr.carry-row td { background:#fffdf7; }
     /* sprint table */
     .sprint-card { background:#fff; border-radius:16px; padding:22px 24px; box-shadow:0 1px 3px rgba(0,0,0,.06); margin-bottom:22px; }
     .sprint-head { display:flex; align-items:center; gap:8px; font-size:16px; font-weight:700; color:var(--navy); margin-bottom:4px; }
@@ -239,6 +250,7 @@
 
 <!-- MAIN -->
 <div class="wrap" id="main" style="display:none">
+  <div class="month-bar" id="monthBar"></div>
   <div class="stats" id="stats"></div>
 
   <!-- OVERVIEW: donut by status + bars by priority -->
@@ -394,6 +406,10 @@ var STATUS_COLORS = {
 function statusColor(s){ return STATUS_COLORS[s] || '#64748b'; }
 
 var allTasks = [];
+var activeMonth = '';         // '' = כל החודשים
+var monthInit = false;
+var includeCarryover = true;
+var OPEN_STATUSES = ['פתוח','בטיפול','ממתין ללקוח','בבדיקות'];
 var activeStatusFilter = '';
 
 // ══════════════════════════════════════════════════════
@@ -544,6 +560,8 @@ document.getElementById('refreshBtn').addEventListener('click', loadData);
 //  RENDER
 // ══════════════════════════════════════════════════════
 function render() {
+  if (!monthInit) { var ms=monthsInData(); activeMonth = ms.length ? ms[0] : ''; monthInit=true; }
+  renderMonthBar();
   populateFilters();
   renderStats();
   renderDonut();
@@ -588,14 +606,58 @@ function populateFilters(){
 }
 
 // ── DONUT by status ────────────────────────────────────
-function renderDonut() {
-  var counts = {};
+// ── MONTHLY SCOPING ────────────────────────────────────
+var HEB_MONTHS = ['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר'];
+function monthKey(t){ var d=parseDMY(t.date); return d ? (d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)) : ''; }
+function monthLabel(k){ var p=String(k).split('-'); if(p.length<2) return k; return HEB_MONTHS[(+p[1])-1]+' '+p[0]; }
+function isOpenStatus(s){ return OPEN_STATUSES.indexOf(s) > -1; }
+function monthsInData(){
+  var set={}; allTasks.forEach(function(t){ var k=monthKey(t); if(k) set[k]=(set[k]||0)+1; });
+  return Object.keys(set).sort().reverse();
+}
+function monthCount(k){ var n=0; allTasks.forEach(function(t){ if(monthKey(t)===k) n++; }); return n; }
+function carriedOverCount(){
+  if(!activeMonth) return 0; var n=0;
+  allTasks.forEach(function(t){ var k=monthKey(t); if(k && k<activeMonth && isOpenStatus(t.status)) n++; });
+  return n;
+}
+function scopedTasks(){
+  if(!activeMonth) return allTasks.slice();
+  var out=[];
   allTasks.forEach(function(t){
+    var k=monthKey(t);
+    if(k===activeMonth) out.push(t);
+    else if(includeCarryover && k && k<activeMonth && isOpenStatus(t.status)) out.push(t);
+  });
+  return out;
+}
+function setMonth(m){ activeMonth=m; render(); }
+function toggleCarry(){ includeCarryover=!includeCarryover; render(); }
+function renderMonthBar(){
+  var bar=document.getElementById('monthBar'); if(!bar) return;
+  var months=monthsInData();
+  var html='<span class="mb-lbl">חודש:</span>';
+  html+='<button class="month-pill'+(activeMonth===''?' active':'')+'" onclick="setMonth(\'\')">כל החודשים<span class="mp-count">'+allTasks.length+'</span></button>';
+  months.forEach(function(k){
+    html+='<button class="month-pill'+(activeMonth===k?' active':'')+'" onclick="setMonth(\''+k+'\')">'+monthLabel(k)+'<span class="mp-count">'+monthCount(k)+'</span></button>';
+  });
+  if(activeMonth!==''){
+    html+='<label class="mb-carry"><input type="checkbox" '+(includeCarryover?'checked':'')+' onclick="toggleCarry()"> כלול פתוחות מחודשים קודמים</label>';
+    var co=carriedOverCount();
+    if(co>0 && includeCarryover) html+='<span class="mb-carrynote">↩ '+co+' פתוחות גרורות מחודשים קודמים</span>';
+  }
+  bar.innerHTML=html;
+}
+
+function renderDonut() {
+  var tasks = scopedTasks();
+  var counts = {};
+  tasks.forEach(function(t){
     var s = t.status || 'ללא סטטוס';
     counts[s] = (counts[s]||0) + 1;
   });
   var keys = Object.keys(counts);
-  var total = allTasks.length;
+  var total = tasks.length;
   var size = 150, stroke = 26, r = (size - stroke) / 2, cx = size/2, cy = size/2;
   var circ = 2 * Math.PI * r;
 
@@ -634,7 +696,7 @@ function renderPriBars() {
   var order = ['P0','P1','P2','P3'];
   var colors = { P0:'#dc2626', P1:'#f97316', P2:'#ffb84a', P3:'#16a34a' };
   var counts = { P0:0,P1:0,P2:0,P3:0 };
-  allTasks.forEach(function(t){ if (counts[t.priority]!==undefined) counts[t.priority]++; });
+  scopedTasks().forEach(function(t){ if (counts[t.priority]!==undefined) counts[t.priority]++; });
   var max = Math.max(1, counts.P0, counts.P1, counts.P2, counts.P3);
 
   var html = '';
@@ -650,9 +712,10 @@ function renderPriBars() {
 }
 
 function renderStats() {
+  var tasks = scopedTasks();
   // count per status
   var counts = {};
-  allTasks.forEach(function(t){
+  tasks.forEach(function(t){
     var s = t.status || 'ללא סטטוס';
     counts[s] = (counts[s]||0) + 1;
   });
@@ -663,7 +726,7 @@ function renderStats() {
   // total card
   html += '<div class="stat stat-total' + (activeStatusFilter===''?' active':'') + '" onclick="setStatusFilter(\'\')">' +
             '<div class="stat-bar" style="background:var(--navy)"></div>' +
-            '<div class="stat-num">' + allTasks.length + '</div>' +
+            '<div class="stat-num">' + tasks.length + '</div>' +
             '<div class="stat-label">סה״כ משימות</div></div>';
 
   // per-status cards
@@ -697,7 +760,7 @@ function renderTable() {
   var fromD  = parseISO(document.getElementById('dateFrom').value);
   var toD    = parseISO(document.getElementById('dateTo').value);
 
-  var rows = allTasks.filter(function(t){
+  var rows = scopedTasks().filter(function(t){
     if (activeStatusFilter && t.status !== activeStatusFilter) return false;
     if (typeF && t.type !== typeF) return false;
     if (priF && t.priority !== priF) return false;
@@ -731,6 +794,7 @@ function renderTable() {
     '</tr></thead><tbody>';
 
   rows.forEach(function(t){
+    var carried = activeMonth && monthKey(t)!==activeMonth;
     var editable = canEdit(t);
     var statusInner = editable
       ? '<span class="status-edit" onclick="openStatusPopup(\'' + esc(String(t.num)) + '\')">' + statusBadge(t.status) + ' <span class="edit-pen">✎</span></span>'
@@ -748,8 +812,8 @@ function renderTable() {
       ? '<span class="handler-edit" onclick="openHandlerPopup(\'' + esc(String(t.num)) + '\')">' + handlerTxt + ' <span class="edit-pen">✎</span></span>'
       : handlerTxt;
 
-    html += '<tr>';
-    html += '<td class="td-num td-detail" onclick="openDetail(\'' + esc(String(t.num)) + '\')" title="לחצו לפרטים מלאים">' + esc(t.num) + '</td>';
+    html += '<tr' + (carried ? ' class="carry-row"' : '') + '>';
+    html += '<td class="td-num td-detail" onclick="openDetail(\'' + esc(String(t.num)) + '\')" title="לחצו לפרטים מלאים">' + esc(t.num) + (carried ? '<div class="carry-badge">↩ ' + monthLabel(monthKey(t)) + '</div>' : '') + '</td>';
     html += '<td>' + typeBadge(t.type) + '</td>';
     html += '<td class="td-title td-detail" onclick="openDetail(\'' + esc(String(t.num)) + '\')" data-title="' + esc(t.title) + '" data-desc="' + esc(t.description || '') + '">' + esc(t.title) + (t.description?'<div class="td-desc">'+esc(t.description)+'</div>':'') + '</td>';
     html += '<td' + tlAttr + '>' + statusInner + '</td>';
