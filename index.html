@@ -304,6 +304,16 @@
           <input type="text" id="customerName" placeholder='לדוג׳ - "מגה ספורט" / "חברת כהן"' />
         </div>
 
+        <div class="field c2">
+          <label>כותרת אימייל מקושר <span class="opt">(לא חובה)</span></label>
+          <input type="text" id="emailTitle" placeholder="נושא/כותרת האימייל המקושר לתיקה" />
+        </div>
+
+        <div class="field c2">
+          <label>הערת QA <span class="opt">(לא חובה)</span></label>
+          <input type="text" id="ofirNote" placeholder="הערות בדיקה / QA" />
+        </div>
+
         <!-- Integration extra fields - slide in/out -->
         <div class="c2">
           <div class="int-fields" id="intFields">
@@ -441,7 +451,7 @@
 // ══════════════════════════════════════════════════════
 //  CONFIG
 // ══════════════════════════════════════════════════════
-const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxxOgtXDGeKqp3OFK8ahZoBz6aNhKa9bmT_y5VuJDo2QtmVBQ5peB-0xKh0Vz5bC9Mj3A/exec';
+const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxYoX9wT5bOCo_kQzMT136jrB8xf5wxquY3EKz7u4_KTvDy54s_ReG8pJxXNBgnklw_OQ/exec';
 const CLIENT_ID  = '226194803202-u651fh5gthbtm9s1fos44du7jbpmpsb9.apps.googleusercontent.com';
 
 const ALLOWLIST = ['eliavo@cargo.co.il','amitd@cargo.co.il','lior@cargo.co.il','ram@cargo.co.il','ellison@cargo.co.il','liata@cargo.co.il','nofary@cargo.co.il','talib@cargo.co.il','shlomi.t@cargo.co.il','nicole.mr@cargo.co.il','tomer@benmoshe.com','sagivd@cargo.co.il','adij@cargo.co.il','natalib@cargo.co.il','alons@cargo.co.il','ofir.moyal@cargoaitech.com','idann@cargo.co.il','shaharp@cargo.co.il','shiran.d@cargo.co.il','lirazb@cargo.co.il'];
@@ -708,6 +718,8 @@ document.getElementById('mainForm').addEventListener('submit', async e => {
   const isInt      = reqType === 'אינטגרציה';
   const customerName  = document.getElementById('customerName').value.trim();
   const contactPerson = document.getElementById('contactPerson').value.trim();
+  const emailTitle    = document.getElementById('emailTitle').value.trim();
+  const ofirNote      = document.getElementById('ofirNote').value.trim();
 
   // ── validation ─────────────────────────────────────
   if (!reqType)             { toast('נא לבחור סוג בקשה', 'err'); return; }
@@ -753,6 +765,8 @@ document.getElementById('mainForm').addEventListener('submit', async e => {
       teur,
       customerName:   customerName,
       contactPerson:  isInt ? contactPerson : '',
+      emailTitle:     emailTitle,
+      ofirNote:       ofirNote,
       ownerEmail:     MY_EMAIL,
       idToken:        ID_TOKEN,
       files:          filesData
