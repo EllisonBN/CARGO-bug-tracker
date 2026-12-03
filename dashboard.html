@@ -65,6 +65,26 @@
     .pop-save { background:var(--blue); color:#fff; }
     .pop-save:hover { background:var(--blue-dk); }
     .pop-cancel { background:var(--g100); color:var(--g800); }
+    .td-detail { cursor:pointer; }
+    .td-detail:hover { color:var(--blue); }
+    .det-card { width:min(720px,94vw); max-height:88vh; overflow-y:auto; position:relative; text-align:right; }
+    .det-close { position:absolute; top:14px; left:16px; background:none; border:none; font-size:20px; color:var(--g400); cursor:pointer; line-height:1; }
+    .det-close:hover { color:var(--g800); }
+    .det-head { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px; }
+    .det-num { font-size:18px; font-weight:800; color:var(--navy); }
+    .det-title { font-size:16px; font-weight:700; color:var(--navy); margin-bottom:16px; line-height:1.4; }
+    .det-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px 18px; margin-bottom:16px; }
+    .det-f { min-width:0; }
+    .det-l { font-size:11.5px; font-weight:700; color:var(--g400); margin-bottom:2px; }
+    .det-v { font-size:13.5px; color:var(--g800); word-break:break-word; }
+    .det-sec { border-top:1px solid var(--line); padding-top:12px; margin-top:4px; margin-bottom:12px; }
+    .det-text { font-size:13.5px; color:var(--g800); line-height:1.6; word-break:break-word; }
+    .det-edit .det-l { color:var(--blue); }
+    .det-input { width:100%; padding:9px 11px; border:1px solid var(--line); border-radius:8px; font-size:13.5px; font-family:inherit; margin-top:6px; }
+    .det-textarea { width:100%; min-height:80px; padding:9px 11px; border:1px solid var(--line); border-radius:8px; font-size:13.5px; font-family:inherit; margin-top:6px; resize:vertical; }
+    .det-savebtn { margin-top:8px; background:var(--blue); color:#fff; border:none; border-radius:8px; padding:7px 18px; font-weight:700; cursor:pointer; font-size:13px; }
+    .det-savebtn:hover { background:var(--blue-dk); }
+    .det-saved { margin-inline-start:10px; font-size:12.5px; font-weight:700; }
     /* sprint table */
     .sprint-card { background:#fff; border-radius:16px; padding:22px 24px; box-shadow:0 1px 3px rgba(0,0,0,.06); margin-bottom:22px; }
     .sprint-head { display:flex; align-items:center; gap:8px; font-size:16px; font-weight:700; color:var(--navy); margin-bottom:4px; }
@@ -329,6 +349,14 @@
   </div>
 </div>
 
+<!-- ── Detailed view popup ───────────── -->
+<div class="pop-overlay" id="detOverlay">
+  <div class="pop-card det-card">
+    <button class="det-close" onclick="closeDetail()" title="סגור">✕</button>
+    <div id="detBody"></div>
+  </div>
+</div>
+
 <!-- ── Hover card: task preview OR status timeline ───────── -->
 <div id="taskPreview"><div class="tp-title"></div><div class="tp-desc"></div></div>
 
@@ -336,11 +364,13 @@
 // ══════════════════════════════════════════════════════
 //  CONFIG
 // ══════════════════════════════════════════════════════
-var SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbx-Et1My2C-fK60GVfSqr8syY4YNzt1UGYUq5DjR4PBo1-XWKltWfmGYA3qoCBC5V_QCA/exec';
+var SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxxOgtXDGeKqp3OFK8ahZoBz6aNhKa9bmT_y5VuJDo2QtmVBQ5peB-0xKh0Vz5bC9Mj3A/exec';
 var CLIENT_ID  = '226194803202-u651fh5gthbtm9s1fos44du7jbpmpsb9.apps.googleusercontent.com';
 
 var ALLOWLIST = ['eliavo@cargo.co.il','amitd@cargo.co.il','lior@cargo.co.il','ram@cargo.co.il','ellison@cargo.co.il','liata@cargo.co.il','nofary@cargo.co.il','talib@cargo.co.il','shlomi.t@cargo.co.il','nicole.mr@cargo.co.il','tomer@benmoshe.com','sagivd@cargo.co.il','adij@cargo.co.il','natalib@cargo.co.il','alons@cargo.co.il','ofir.moyal@cargoaitech.com','idann@cargo.co.il','shaharp@cargo.co.il','shiran.d@cargo.co.il','lirazb@cargo.co.il'];
 var ADMINS    = ['eliavo@cargo.co.il','amitd@cargo.co.il','ellison@cargo.co.il','ofir.moyal@cargoaitech.com'];
+var EMAIL_TITLE_EDITORS = ['ofir.moyal@cargoaitech.com','amitd@cargo.co.il','eliavo@cargo.co.il','ellison@cargo.co.il'];
+var OFIR_NOTE_EDITORS   = ['ofir.moyal@cargoaitech.com','ellison@cargo.co.il','eliavo@cargo.co.il','amitd@cargo.co.il'];
 
 // identity (set after Google sign-in)
 var ID_TOKEN = '';
@@ -719,9 +749,9 @@ function renderTable() {
       : handlerTxt;
 
     html += '<tr>';
-    html += '<td class="td-num">' + esc(t.num) + '</td>';
+    html += '<td class="td-num td-detail" onclick="openDetail(\'' + esc(String(t.num)) + '\')" title="לחצו לפרטים מלאים">' + esc(t.num) + '</td>';
     html += '<td>' + typeBadge(t.type) + '</td>';
-    html += '<td class="td-title" data-title="' + esc(t.title) + '" data-desc="' + esc(t.description || '') + '">' + esc(t.title) + (t.description?'<div class="td-desc">'+esc(t.description)+'</div>':'') + '</td>';
+    html += '<td class="td-title td-detail" onclick="openDetail(\'' + esc(String(t.num)) + '\')" data-title="' + esc(t.title) + '" data-desc="' + esc(t.description || '') + '">' + esc(t.title) + (t.description?'<div class="td-desc">'+esc(t.description)+'</div>':'') + '</td>';
     html += '<td' + tlAttr + '>' + statusInner + '</td>';
     html += '<td>' + handlerCell + '</td>';
     html += '<td>' + priBadge(t.priority) + '</td>';
@@ -957,6 +987,71 @@ document.getElementById('clearFilters').addEventListener('click', function(){
     if (host && host === cur) { tip.style.display = 'none'; cur = null; }
   });
 })();
+
+// ══════════════════════════════════════════════════════
+//  DETAILED VIEW (click a task)
+// ══════════════════════════════════════════════════════
+var DETAIL_TASK = null;
+function openDetail(num){
+  var t=null; for(var i=0;i<allTasks.length;i++){ if(String(allTasks[i].num)===String(num)){ t=allTasks[i]; break; } }
+  if(!t) return;
+  DETAIL_TASK=t;
+  var canT = EMAIL_TITLE_EDITORS.indexOf(MY_EMAIL)>-1;
+  var canO = OFIR_NOTE_EDITORS.indexOf(MY_EMAIL)>-1;
+  function dash(v){ return v ? esc(v) : '<span style="color:#94a3b8">-</span>'; }
+  function row(lbl,val){ return '<div class="det-f"><div class="det-l">'+lbl+'</div><div class="det-v">'+val+'</div></div>'; }
+  var h='';
+  h+='<div class="det-head"><span class="det-num">#'+esc(String(t.num))+'</span> '+typeBadge(t.type)+' '+priBadge(t.priority)+' '+statusBadge(t.status)+'</div>';
+  h+='<div class="det-title">'+dash(t.title)+'</div>';
+  h+='<div class="det-grid">';
+  h+=row('גורם יוזם', dash(t.initiator));
+  h+=row('שם מטפל', dash(t.handler));
+  h+=row('מערכת / פרויקט', dash(t.system));
+  h+=row('מס׳ משלוח לדוגמא', dash(t.shipments));
+  h+=row('שם לקוח / עסק', dash(t.customer));
+  h+=row('איש קשר', dash(t.contact));
+  h+=row('תאריך הבקשה', dash(t.date));
+  h+=row('תאריך טופל', dash(t.doneDate));
+  h+=row('תאריך נסגר', dash(t.closedDate));
+  h+=row('אימייל יוזם', dash(t.ownerEmail));
+  h+=row('Jira', (t.jira? jiraCell(t.jira) : '<span style="color:#94a3b8">-</span>'));
+  h+=row('קבצים', (t.files? filesCell(t.files) : '<span style="color:#94a3b8">-</span>'));
+  h+='</div>';
+  h+='<div class="det-sec"><div class="det-l">תיאור</div><div class="det-text" style="white-space:pre-wrap">'+dash(t.description)+'</div></div>';
+  if(t.statusNote) h+='<div class="det-sec"><div class="det-l">יומן סטטוס</div><div class="det-text" style="white-space:pre-wrap">'+esc(t.statusNote)+'</div></div>';
+  // כותרת אימייל מקושר
+  h+='<div class="det-sec det-edit"><div class="det-l">כותרת אימייל מקושר</div>';
+  if(canT){ h+='<input type="text" id="detEmailTitle" class="det-input" value="'+esc(t.emailTitle||'')+'" placeholder="נושא/כותרת האימייל המקושר לתיקה">'
+             +'<div><button class="det-savebtn" id="detEmailBtn" onclick="saveEmailTitle(\''+esc(String(t.num))+'\')">שמירה</button><span class="det-saved" id="detEmailSaved"></span></div>'; }
+  else { h+='<div class="det-text">'+dash(t.emailTitle)+'</div>'; }
+  h+='</div>';
+  // הערת QA (אופיר)
+  h+='<div class="det-sec det-edit"><div class="det-l">הערת QA (אופיר)</div>';
+  if(canO){ h+='<textarea id="detOfirNote" class="det-textarea" placeholder="הערות בדיקה / QA">'+esc(t.ofirNote||'')+'</textarea>'
+             +'<div><button class="det-savebtn" id="detOfirBtn" onclick="saveOfirNote(\''+esc(String(t.num))+'\')">שמירה</button><span class="det-saved" id="detOfirSaved"></span></div>'; }
+  else { h+='<div class="det-text" style="white-space:pre-wrap">'+dash(t.ofirNote)+'</div>'; }
+  h+='</div>';
+  document.getElementById('detBody').innerHTML=h;
+  document.getElementById('detOverlay').style.display='flex';
+}
+function closeDetail(){ document.getElementById('detOverlay').style.display='none'; DETAIL_TASK=null; }
+
+function saveDetField(num, action, inputId, savedId, btnId, field){
+  var v=document.getElementById(inputId).value;
+  var btn=document.getElementById(btnId), s=document.getElementById(savedId);
+  btn.disabled=true; btn.textContent='שומר...'; s.textContent='';
+  fetch(SCRIPT_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:action,idToken:ID_TOKEN,taskNum:num,value:v})})
+    .then(function(r){return r.json();})
+    .then(function(d){
+      btn.disabled=false; btn.textContent='שמירה';
+      if(d.success){ for(var i=0;i<allTasks.length;i++){ if(String(allTasks[i].num)===String(num)){ allTasks[i][field]=v; break; } } s.textContent='✓ נשמר'; s.style.color='#15803d'; }
+      else { s.textContent=d.error||'שגיאה'; s.style.color='#dc2626'; }
+    })
+    .catch(function(e){ btn.disabled=false; btn.textContent='שמירה'; s.textContent='שגיאת רשת'; s.style.color='#dc2626'; });
+}
+function saveEmailTitle(num){ saveDetField(num,'updateEmailTitle','detEmailTitle','detEmailSaved','detEmailBtn','emailTitle'); }
+function saveOfirNote(num){ saveDetField(num,'updateOfirNote','detOfirNote','detOfirSaved','detOfirBtn','ofirNote'); }
+
 </script>
 </body>
 </html>
